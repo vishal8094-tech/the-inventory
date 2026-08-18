@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Inventory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#182420;
+    --ink-soft:#2b3a34;
+    --paper:#eee7d6;
+    --paper-dim:#e2dac4;
+    --brass:#c1972a;
+    --brass-deep:#8f6f1e;
+    --sage:#5c8a70;
+    --rust:#a6512f;
+    --muted:#8b8a76;
+    --line: rgba(24,36,32,0.16);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--ink);
+    background-image:
+      radial-gradient(ellipse at 20% -10%, rgba(193,151,42,0.10), transparent 45%),
+      radial-gradient(ellipse at 90% 10%, rgba(92,138,112,0.08), transparent 40%);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  /* Auth screen */
+  .auth-wrap{
+    max-width:400px;
+    margin:80px auto;
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:6px;
+    padding:32px 28px;
+    box-shadow:0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+  .auth-wrap h1{
+    font-family:'Zilla Slab',serif;
+    font-size:28px;
+    margin:0 0 4px;
+  }
+  .auth-wrap p.sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--brass-deep);
+    margin:0 0 24px;
+  }
+  .auth-wrap label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:5px;
+  }
+  .auth-wrap input{
+    width:100%;
+    border:none;
+    border-bottom:1.5px solid var(--line);
+    background:transparent;
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:14.5px;
+    padding:8px 2px 10px;
+    color:var(--ink);
+    outline:none;
+    margin-bottom:18px;
+  }
+  .auth-wrap input:focus{border-color:var(--brass-deep);}
+  .auth-actions{display:flex; flex-direction:column; gap:10px; margin-top:6px;}
+  .auth-toggle{
+    text-align:center;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-top:16px;
+    cursor:pointer;
+    text-decoration:underline;
+  }
+  .auth-error{
+    background:rgba(166,81,47,0.12);
+    border:1px solid var(--rust);
+    color:var(--rust);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:10px 12px;
+    border-radius:4px;
+    margin-bottom:16px;
+  }
+  .auth-msg{
+    background:rgba(92,138,112,0.14);
+    border:1px solid var(--sage);
+    color:var(--sage);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:10px 12px;
+    border-radius:4px;
+    margin-bottom:16px;
+  }
+
+  /* Header */
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+    border-bottom:2px solid var(--brass);
+    padding-bottom:18px;
+    margin-bottom:28px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    font-size:11px;
+    color:var(--brass);
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:'Zilla Slab', serif;
+    font-weight:700;
+    font-size:clamp(32px,5vw,46px);
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .stat-line{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--paper-dim);
+    text-align:right;
+    line-height:1.6;
+  }
+  .stat-line b{color:var(--brass);font-weight:600;}
+  .stat-line .warn{color:#e0a94a;}
+  .signout{
+    display:block;
+    margin-top:6px;
+    background:none;
+    border:none;
+    color:var(--rust);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    cursor:pointer;
+    text-decoration:underline;
+    padding:0;
+  }
+
+  /* Add form */
+  .desk{
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:6px;
+    padding:22px 24px 24px;
+    box-shadow:0 18px 40px -20px rgba(0,0,0,0.6);
+    margin-bottom:40px;
+  }
+  .desk h2{
+    font-family:'Zilla Slab',serif;
+    font-size:18px;
+    margin:0 0 16px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .desk h2::before{
+    content:'';
+    width:8px;height:8px;border-radius:50%;
+    background:var(--sage);
+    display:inline-block;
+  }
+  form{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px 16px;
+  }
+  form .full{grid-column:1/-1;}
+  label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:5px;
+  }
+  input, select, textarea{
+    width:100%;
+    border:none;
+    border-bottom:1.5px solid var(--line);
+    background:transparent;
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:14.5px;
+    padding:6px 2px 8px;
+    color:var(--ink);
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  input:focus, select:focus, textarea:focus{border-color:var(--brass-deep);}
+  textarea{resize:vertical;min-height:38px;font-family:'IBM Plex Sans',sans-serif;}
+  .form-actions{
+    grid-column:1/-1;
+    display:flex;
+    justify-content:flex-end;
+    margin-top:4px;
+  }
+  button{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    padding:11px 22px;
+    border-radius:3px;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  button:hover{background:var(--ink-soft);}
+  button:active{transform:scale(0.98);}
+  button:disabled{opacity:0.5;cursor:not-allowed;}
+
+  /* Filters */
+  .filters{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:22px;
+    align-items:center;
+  }
+  .filters input[type=text]{
+    background:var(--ink-soft);
+    border:1px solid rgba(238,231,214,0.15);
+    border-radius:4px;
+    padding:9px 12px;
+    color:var(--paper);
+    font-size:13.5px;
+    min-width:200px;
+  }
+  .chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    padding:7px 13px;
+    border-radius:999px;
+    border:1px solid rgba(238,231,214,0.25);
+    background:transparent;
+    color:var(--paper-dim);
+    cursor:pointer;
+  }
+  .chip.active{background:var(--brass);border-color:var(--brass);color:var(--ink);}
+
+  /* Item grid */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+    gap:22px;
+  }
+  .tag{
+    position:relative;
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:4px;
+    padding:20px 18px 16px;
+    box-shadow:0 14px 30px -18px rgba(0,0,0,0.55);
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .tag:hover{transform:translateY(-3px) rotate(-0.4deg);box-shadow:0 20px 36px -16px rgba(0,0,0,0.6);}
+  .tag::before{
+    content:'';
+    position:absolute;
+    top:-9px;left:22px;
+    width:16px;height:16px;
+    background:var(--ink);
+    border-radius:50%;
+    box-shadow:0 0 0 3px var(--paper), inset 0 2px 3px rgba(0,0,0,0.5);
+  }
+  .tag.expiring::after{
+    content:'EXPIRES SOON';
+    position:absolute;
+    top:12px;right:-6px;
+    background:var(--rust);
+    color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:9px;
+    letter-spacing:0.06em;
+    padding:3px 8px;
+    transform:rotate(4deg);
+    border-radius:2px;
+    box-shadow:0 3px 6px rgba(0,0,0,0.3);
+  }
+  .tag-cat{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--sage);
+    margin:6px 0 4px;
+  }
+  .tag h3{
+    font-family:'Zilla Slab',serif;
+    font-size:19px;
+    margin:0 0 10px;
+    line-height:1.15;
+  }
+  .barcode{
+    display:flex;
+    align-items:flex-end;
+    gap:2px;
+    height:26px;
+    margin:10px 0 12px;
+    opacity:0.85;
+  }
+  .barcode span{background:var(--ink);display:block;}
+  .tag-row{
+    display:flex;
+    justify-content:space-between;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    color:var(--muted);
+    padding:4px 0;
+    border-top:1px dashed var(--line);
+  }
+  .tag-row b{color:var(--ink);font-weight:600;}
+  .tag-note{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    margin-top:10px;
+    line-height:1.4;
+    font-style:italic;
+  }
+  .tag-actions{
+    display:flex;
+    justify-content:flex-end;
+    margin-top:12px;
+  }
+  .del{
+    background:none;
+    border:none;
+    color:var(--rust);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    cursor:pointer;
+    padding:4px 0;
+  }
+  .del:hover{text-decoration:underline;}
+
+  .empty{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--paper-dim);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    border:1px dashed rgba(238,231,214,0.25);
+    border-radius:6px;
+  }
+  .loading-screen{
+    text-align:center;
+    padding:100px 20px;
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--paper-dim);
+    font-size:13px;
+  }
+  .hidden{display:none !important;}
+
+  @media (max-width:640px){
+    form{grid-template-columns:1fr 1fr;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .tag{transition:none;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loadingScreen" class="loading-screen">Loading…</div>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth-wrap hidden">
+  <p class="eyebrow" style="color:var(--brass-deep)">Household Ledger</p>
+  <h1 id="authTitle">Sign in</h1>
+  <p class="sub" id="authSub">Access your inventory</p>
+  <div id="authError" class="auth-error hidden"></div>
+  <div id="authMsg" class="auth-msg hidden"></div>
+  <div>
+    <label for="auth-email">Email</label>
+    <input id="auth-email" type="email" placeholder="you@example.com">
+    <label for="auth-pass">Password</label>
+    <input id="auth-pass" type="password" placeholder="At least 6 characters">
+  </div>
+  <div class="auth-actions">
+    <button id="authSubmit">Sign in</button>
+  </div>
+  <p class="auth-toggle" id="authToggle">Don't have an account? Sign up</p>
+</div>
+
+<!-- MAIN APP -->
+<div class="wrap hidden" id="appWrap">
+  <header>
+    <div>
+      <p class="eyebrow">Household Ledger</p>
+      <h1>The Inventory</h1>
+    </div>
+    <div>
+      <div class="stat-line" id="statLine">Loading records…</div>
+      <button class="signout" id="signOutBtn">Sign out</button>
+    </div>
+  </header>
+
+  <div class="desk">
+    <h2>Log a new item</h2>
+    <form id="itemForm">
+      <div>
+        <label for="f-name">Item name</label>
+        <input id="f-name" required placeholder="e.g. LG Refrigerator">
+      </div>
+      <div>
+        <label for="f-cat">Category</label>
+        <select id="f-cat">
+          <option>Appliance</option>
+          <option>Electronics</option>
+          <option>Furniture</option>
+          <option>Vehicle</option>
+          <option>Tool</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label for="f-serial">Serial number</label>
+        <input id="f-serial" placeholder="Optional">
+      </div>
+      <div>
+        <label for="f-price">Purchase price</label>
+        <input id="f-price" type="number" step="0.01" placeholder="0.00">
+      </div>
+      <div>
+        <label for="f-date">Purchase date</label>
+        <input id="f-date" type="date">
+      </div>
+      <div>
+        <label for="f-warranty">Warranty ends</label>
+        <input id="f-warranty" type="date">
+      </div>
+      <div>
+        <label for="f-where">Purchased from</label>
+        <input id="f-where" placeholder="Store / site">
+      </div>
+      <div>
+        <label for="f-loc">Location in home</label>
+        <input id="f-loc" placeholder="e.g. Kitchen">
+      </div>
+      <div class="full">
+        <label for="f-notes">Notes (manual link, receipt location, etc.)</label>
+        <textarea id="f-notes" placeholder="Anything worth remembering about this item"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" id="addBtn">Add to ledger</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="search" placeholder="Search items, serials, notes…">
+    <button class="chip active" data-cat="All">All</button>
+    <button class="chip" data-cat="Appliance">Appliance</button>
+    <button class="chip" data-cat="Electronics">Electronics</button>
+    <button class="chip" data-cat="Furniture">Furniture</button>
+    <button class="chip" data-cat="Vehicle">Vehicle</button>
+    <button class="chip" data-cat="Tool">Tool</button>
+    <button class="chip" data-cat="Other">Other</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+(function(){
+// ---- Supabase setup ----
+const SUPABASE_URL = 'https://rzwdamoxazxtwqfwgakv.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ6d2RhbW94YXp4dHdxZndnYWt2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwMzYwMzcsImV4cCI6MjEwMjYxMjAzN30.acQKRVQmtrerQbZ8MZFGK4HZpO5fi1qF4nIH5KkAiPc';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let items = [];
+let activeCat = 'All';
+let searchTerm = '';
+let isSignUpMode = false;
+
+// ---- Auth UI ----
+const loadingScreen = document.getElementById('loadingScreen');
+const authScreen = document.getElementById('authScreen');
+const appWrap = document.getElementById('appWrap');
+const authError = document.getElementById('authError');
+const authMsg = document.getElementById('authMsg');
+
+function showAuthError(msg){
+  authError.textContent = msg;
+  authError.classList.remove('hidden');
+  authMsg.classList.add('hidden');
+}
+function showAuthMsg(msg){
+  authMsg.textContent = msg;
+  authMsg.classList.remove('hidden');
+  authError.classList.add('hidden');
+}
+function clearAuthMsgs(){
+  authError.classList.add('hidden');
+  authMsg.classList.add('hidden');
+}
+
+document.getElementById('authToggle').addEventListener('click', () => {
+  isSignUpMode = !isSignUpMode;
+  clearAuthMsgs();
+  document.getElementById('authTitle').textContent = isSignUpMode ? 'Create account' : 'Sign in';
+  document.getElementById('authSub').textContent = isSignUpMode ? 'Start your household ledger' : 'Access your inventory';
+  document.getElementById('authSubmit').textContent = isSignUpMode ? 'Sign up' : 'Sign in';
+  document.getElementById('authToggle').textContent = isSignUpMode ? 'Already have an account? Sign in' : "Don't have an account? Sign up";
+});
+
+document.getElementById('authSubmit').addEventListener('click', async () => {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-pass').value;
+  clearAuthMsgs();
+  if(!email || !password){
+    showAuthError('Please enter both email and password.');
+    return;
+  }
+  const btn = document.getElementById('authSubmit');
+  btn.disabled = true;
+  try{
+    if(isSignUpMode){
+      const { error } = await sb.auth.signUp({ email, password });
+      if(error){ showAuthError(error.message); }
+      else{ showAuthMsg('Account created. Check your email to confirm, then sign in.'); }
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if(error){ showAuthError(error.message); }
+      else{ await enterApp(); }
+    }
+  }catch(e){
+    showAuthError('Something went wrong. Please try again.');
+  }
+  btn.disabled = false;
+});
+
+document.getElementById('signOutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  appWrap.classList.add('hidden');
+  authScreen.classList.remove('hidden');
+  items = [];
+});
+
+// ---- App logic ----
+function barcodeHTML(seed){
+  let hash = 0;
+  for(let i=0;i<seed.length;i++){ hash = (hash*31 + seed.charCodeAt(i)) >>> 0; }
+  let bars = '';
+  for(let i=0;i<22;i++){
+    const w = ((hash >> (i%16)) & 1) ? 2 : 4;
+    const h = 40 + ((hash >> (i%8)) & 1)*40;
+    bars += `<span style="width:${w}px;height:${h}%"></span>`;
+    hash = (hash * 16807) % 2147483647;
+  }
+  return bars;
+}
+
+function daysUntil(dateStr){
+  if(!dateStr) return null;
+  const d = new Date(dateStr + 'T00:00:00');
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  return Math.round((d - now) / 86400000);
+}
+
+function fmtDate(dateStr){
+  if(!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function loadItems(){
+  const { data, error } = await sb
+    .from('items')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if(error){
+    console.error('Load error', error);
+    document.getElementById('grid').innerHTML = `<div class="empty" style="grid-column:1/-1">Could not load items: ${escapeHtml(error.message)}</div>`;
+    return;
+  }
+  items = data || [];
+  render();
+}
+
+async function addItem(item){
+  const { data: userData } = await sb.auth.getUser();
+  const payload = {
+    name: item.name,
+    category: item.category,
+    serial: item.serial,
+    price: item.price ? Number(item.price) : null,
+    purchase_date: item.purchaseDate || null,
+    warranty_date: item.warranty || null,
+    from_store: item.from,
+    location: item.location,
+    notes: item.notes,
+    user_id: userData.user.id
+  };
+  const { data, error } = await sb.from('items').insert(payload).select();
+  if(error){
+    alert('Could not save item: ' + error.message);
+    return;
+  }
+  items.unshift(data[0]);
+  render();
+}
+
+async function deleteItem(id){
+  const { error } = await sb.from('items').delete().eq('id', id);
+  if(error){
+    alert('Could not delete item: ' + error.message);
+    return;
+  }
+  items = items.filter(i => i.id !== id);
+  render();
+}
+
+function render(){
+  const grid = document.getElementById('grid');
+  const filtered = items.filter(it => {
+    const catMatch = activeCat === 'All' || it.category === activeCat;
+    const term = searchTerm.toLowerCase();
+    const searchMatch = !term ||
+      (it.name||'').toLowerCase().includes(term) ||
+      (it.serial||'').toLowerCase().includes(term) ||
+      (it.notes||'').toLowerCase().includes(term) ||
+      (it.location||'').toLowerCase().includes(term);
+    return catMatch && searchMatch;
+  });
+
+  if(filtered.length === 0){
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      ${items.length === 0 ? 'No items logged yet. Add your first one above.' : 'Nothing matches that search.'}
+    </div>`;
+  } else {
+    grid.innerHTML = filtered.map(it => {
+      const dLeft = daysUntil(it.warranty_date);
+      const expiring = dLeft !== null && dLeft >= 0 && dLeft <= 60;
+      return `
+      <div class="tag ${expiring ? 'expiring' : ''}">
+        <p class="tag-cat">${escapeHtml(it.category)}</p>
+        <h3>${escapeHtml(it.name)}</h3>
+        <div class="barcode">${barcodeHTML(it.serial || it.name || 'item')}</div>
+        <div class="tag-row"><span>Serial</span><b>${escapeHtml(it.serial) || '—'}</b></div>
+        <div class="tag-row"><span>Purchased</span><b>${fmtDate(it.purchase_date)}</b></div>
+        <div class="tag-row"><span>Warranty ends</span><b>${fmtDate(it.warranty_date)}</b></div>
+        <div class="tag-row"><span>Price</span><b>${it.price ? '$'+Number(it.price).toFixed(2) : '—'}</b></div>
+        <div class="tag-row"><span>Location</span><b>${escapeHtml(it.location) || '—'}</b></div>
+        <div class="tag-row"><span>From</span><b>${escapeHtml(it.from_store) || '—'}</b></div>
+        ${it.notes ? `<p class="tag-note">${escapeHtml(it.notes)}</p>` : ''}
+        <div class="tag-actions"><button class="del" onclick="deleteItem(${it.id})">Remove</button></div>
+      </div>`;
+    }).join('');
+  }
+
+  const total = items.length;
+  const soon = items.filter(it => {
+    const d = daysUntil(it.warranty_date);
+    return d !== null && d >= 0 && d <= 60;
+  }).length;
+  const totalValue = items.reduce((s,it) => s + (Number(it.price)||0), 0);
+  document.getElementById('statLine').innerHTML =
+    `<b>${total}</b> item${total!==1?'s':''} logged &nbsp;·&nbsp; ${soon > 0 ? `<span class="warn">${soon} warranty${soon!==1?'ies':''} expiring soon</span>` : 'no warranties expiring soon'} &nbsp;·&nbsp; <b>$${totalValue.toFixed(2)}</b> total value`;
+}
+
+document.getElementById('itemForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const addBtn = document.getElementById('addBtn');
+  addBtn.disabled = true;
+  const item = {
+    name: document.getElementById('f-name').value.trim(),
+    category: document.getElementById('f-cat').value,
+    serial: document.getElementById('f-serial').value.trim(),
+    price: document.getElementById('f-price').value,
+    purchaseDate: document.getElementById('f-date').value,
+    warranty: document.getElementById('f-warranty').value,
+    from: document.getElementById('f-where').value.trim(),
+    location: document.getElementById('f-loc').value.trim(),
+    notes: document.getElementById('f-notes').value.trim()
+  };
+  if(item.name){
+    await addItem(item);
+    e.target.reset();
+  }
+  addBtn.disabled = false;
+});
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeCat = chip.dataset.cat;
+    render();
+  });
+});
+
+document.getElementById('search').addEventListener('input', (e) => {
+  searchTerm = e.target.value;
+  render();
+});
+
+// ---- Boot sequence ----
+async function enterApp(){
+  authScreen.classList.add('hidden');
+  appWrap.classList.remove('hidden');
+  await loadItems();
+}
+
+async function boot(){
+  const { data: { session } } = await sb.auth.getSession();
+  loadingScreen.classList.add('hidden');
+  if(session){
+    await enterApp();
+  } else {
+    authScreen.classList.remove('hidden');
+  }
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
