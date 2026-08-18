@@ -410,6 +410,7 @@
     <button id="authSubmit">Sign in</button>
   </div>
   <p class="auth-toggle" id="authToggle">Don't have an account? Sign up</p>
+  <p class="auth-toggle" id="forgotToggle">Forgot password?</p>
 </div>
 
 <!-- MAIN APP -->
@@ -502,6 +503,7 @@ let items = [];
 let activeCat = 'All';
 let searchTerm = '';
 let isSignUpMode = false;
+let isForgotMode = false;
 
 // ---- Auth UI ----
 const loadingScreen = document.getElementById('loadingScreen');
@@ -534,10 +536,52 @@ document.getElementById('authToggle').addEventListener('click', () => {
   document.getElementById('authToggle').textContent = isSignUpMode ? 'Already have an account? Sign in' : "Don't have an account? Sign up";
 });
 
+document.getElementById('forgotToggle').addEventListener('click', () => {
+  isForgotMode = !isForgotMode;
+  clearAuthMsgs();
+  const passField = document.getElementById('auth-pass');
+  if(isForgotMode){
+    passField.classList.add('hidden');
+    document.getElementById('authTitle').textContent = 'Reset password';
+    document.getElementById('authSub').textContent = "We'll email you a reset link";
+    document.getElementById('authSubmit').textContent = 'Send reset link';
+    document.getElementById('forgotToggle').textContent = 'Back to sign in';
+    document.getElementById('authToggle').classList.add('hidden');
+  } else {
+    passField.classList.remove('hidden');
+    document.getElementById('authTitle').textContent = isSignUpMode ? 'Create account' : 'Sign in';
+    document.getElementById('authSub').textContent = isSignUpMode ? 'Start your household ledger' : 'Access your inventory';
+    document.getElementById('authSubmit').textContent = isSignUpMode ? 'Sign up' : 'Sign in';
+    document.getElementById('forgotToggle').textContent = 'Forgot password?';
+    document.getElementById('authToggle').classList.remove('hidden');
+  }
+});
+
 document.getElementById('authSubmit').addEventListener('click', async () => {
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-pass').value;
   clearAuthMsgs();
+
+  if(isForgotMode){
+    if(!email){
+      showAuthError('Please enter your email.');
+      return;
+    }
+    const btn = document.getElementById('authSubmit');
+    btn.disabled = true;
+    try{
+      const { error } = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.href
+      });
+      if(error){ showAuthError(error.message); }
+      else{ showAuthMsg('Check your email for a password reset link.'); }
+    }catch(e){
+      showAuthError('Something went wrong. Please try again.');
+    }
+    btn.disabled = false;
+    return;
+  }
+
   if(!email || !password){
     showAuthError('Please enter both email and password.');
     return;
